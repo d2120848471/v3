@@ -117,9 +117,13 @@ func TestExecutorUsesOneProfileAndProxyAndClosesEachRequestsResources(t *testing
 	for call := 1; call <= 2; call++ {
 		outcome, err := executor.SolveWAF(context.Background(), service.WAFRequest{PageURL: "https://page.example.com/fixture", Proxy: "fixture-proxy"})
 		if err != nil || !outcome.OK || outcome.UAToken != "fixture-token" || outcome.UASig != "fixture-signature" ||
-			outcome.SceneID != "fixture-scene" || outcome.CaptchaType != "SLIDING" || !outcome.Proxied || outcome.Elapsed <= 0 ||
+			outcome.SceneID != "fixture-scene" || outcome.CaptchaType != "SLIDING" || !outcome.Proxied ||
 			outcome.UAHeaders["User-Agent"] != fmt.Sprintf("fixture-browser-%d", call) {
 			t.Fatalf("request outcome lost challenge or profile: valid=%t error=%v", outcome.OK, err)
+		}
+		// 快速 Mock 可在 Windows 的同一时钟刻度内完成；耗时合同允许为零。
+		if outcome.Elapsed < 0 {
+			t.Fatalf("elapsed time must be nonnegative: %s", outcome.Elapsed)
 		}
 		if generated != call || pools != call || resolvers != call || poolCloses != call || resolverCloses != call {
 			t.Fatalf("resources shared or leaked: profiles=%d pools=%d resolvers=%d closes=%d/%d", generated, pools, resolvers, poolCloses, resolverCloses)
