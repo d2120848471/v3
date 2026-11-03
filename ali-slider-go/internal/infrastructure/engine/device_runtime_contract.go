@@ -40,14 +40,14 @@ func (session *DeviceRuntimeSession) acceptInitialStage(stage deviceBridgeStage)
 	if err != nil {
 		return err
 	}
-	if len(fields) != 111 {
-		return fmt.Errorf("%w: initial Node fingerprint field count", pe.ErrUnsupportedPE)
-	}
+	// 指纹扩展项由当前 SDK 决定；沿用 token 的长度、解密、会话和时钟校验，
+	// 不把历史样本的 111 项当成初始化回调的固定 schema。
 	if err := validateVerifyProfile(stage.VerifyArgProfile); err != nil {
 		return err
 	}
 	actions := stageActions(stage)
-	if stage.RequestCount != 3 || !slices.Equal(actions, []string{"Log1", "Log2", "Log3"}) {
+	// 当前 SDK 在 Log2 后回调；旧 SDK 可能已额外发送 Log3。
+	if stage.RequestCount != len(actions) || (!slices.Equal(actions, []string{"Log1", "Log2"}) && !slices.Equal(actions, []string{"Log1", "Log2", "Log3"})) {
 		return fmt.Errorf("%w: initial device request sequence", pe.ErrUnsupportedPE)
 	}
 	targetCost, err := session.normalizedGatherCost(parsed.GatherCost)
@@ -259,11 +259,12 @@ func (session *DeviceRuntimeSession) acceptTracelessStage(stage deviceBridgeStag
 	if stage.VerifyCode != "T001" || !stage.VerifyResult || stage.SecurityToken == "" || stage.SecurityToken != business.SecurityToken || stage.VerifyCertifyID != business.CertifyID {
 		return device.TracelessResult{}, fmt.Errorf("%w: traceless official Verify result mismatch", pe.ErrUnsupportedPE)
 	}
-	if stage.RequestCount != len(stage.Requests) || len(stage.Requests) < 5 {
+	initialCount := len(session.initial.RequestActions)
+	if stage.RequestCount != len(stage.Requests) || len(stage.Requests) < initialCount+2 {
 		return device.TracelessResult{}, fmt.Errorf("%w: traceless request count", pe.ErrUnsupportedPE)
 	}
 	actions := stageActions(stage)
-	if !slices.Equal(actions[:3], []string{"Log1", "Log2", "Log3"}) {
+	if !slices.Equal(actions[:initialCount], session.initial.RequestActions) {
 		return device.TracelessResult{}, fmt.Errorf("%w: traceless initial request sequence", pe.ErrUnsupportedPE)
 	}
 	initIndex, verifyIndex := -1, -1
@@ -281,7 +282,7 @@ func (session *DeviceRuntimeSession) acceptTracelessStage(stage deviceBridgeStag
 			verifyIndex = index
 		}
 	}
-	if initIndex < 3 || verifyIndex <= initIndex {
+	if initIndex < initialCount || verifyIndex <= initIndex {
 		return device.TracelessResult{}, fmt.Errorf("%w: traceless request order", pe.ErrUnsupportedPE)
 	}
 	return device.TracelessResult{
@@ -315,11 +316,12 @@ func (session *DeviceRuntimeSession) acceptSlidingStage(stage deviceBridgeStage,
 	if stage.VerifyCode != "T001" || !stage.VerifyResult || stage.SecurityToken == "" || stage.SecurityToken != business.SecurityToken || stage.VerifyCertifyID != business.CertifyID {
 		return device.SlidingResult{}, fmt.Errorf("%w: sliding official Verify result mismatch", pe.ErrUnsupportedPE)
 	}
-	if stage.RequestCount != len(stage.Requests) || len(stage.Requests) < 5 {
+	initialCount := len(session.initial.RequestActions)
+	if stage.RequestCount != len(stage.Requests) || len(stage.Requests) < initialCount+2 {
 		return device.SlidingResult{}, fmt.Errorf("%w: sliding request count", pe.ErrUnsupportedPE)
 	}
 	actions := stageActions(stage)
-	if !slices.Equal(actions[:3], []string{"Log1", "Log2", "Log3"}) {
+	if !slices.Equal(actions[:initialCount], session.initial.RequestActions) {
 		return device.SlidingResult{}, fmt.Errorf("%w: sliding initial request sequence", pe.ErrUnsupportedPE)
 	}
 	initIndex, verifyIndex := -1, -1
@@ -337,7 +339,7 @@ func (session *DeviceRuntimeSession) acceptSlidingStage(stage deviceBridgeStage,
 			verifyIndex = index
 		}
 	}
-	if initIndex < 3 || verifyIndex <= initIndex {
+	if initIndex < initialCount || verifyIndex <= initIndex {
 		return device.SlidingResult{}, fmt.Errorf("%w: sliding request order", pe.ErrUnsupportedPE)
 	}
 	return device.SlidingResult{
@@ -373,7 +375,12 @@ func (session *DeviceRuntimeSession) acceptVerifyStage(stage deviceBridgeStage, 
 		return device.Result{}, fmt.Errorf("%w: Verify device completion count", pe.ErrUnsupportedPE)
 	}
 	actions := stageActions(stage)
-	if stage.RequestCount != 4 || !slices.Equal(actions, []string{"Log1", "Log2", "Log3", "Log2"}) {
+	initialActions := session.initial.RequestActions
+	// 新 SDK 的一参 getter 可只刷新 token；旧 SDK 同时发送 Log3/Log2。
+	// 无论是否有新增遥测，都必须保留本轮已确认的初始化请求历史。
+	if stage.RequestCount != len(actions) || len(actions) < len(initialActions) ||
+		!slices.Equal(actions[:len(initialActions)], initialActions) ||
+		(!slices.Equal(actions, []string{"Log1", "Log2"}) && !slices.Equal(actions, []string{"Log1", "Log2", "Log3", "Log2"})) {
 		return device.Result{}, fmt.Errorf("%w: Verify device request sequence", pe.ErrUnsupportedPE)
 	}
 	parsed, fields, collectorStarted, tokenTime, err := validateRuntimeToken(stage.VerifyDeviceToken, session.config, session.secrets.DeviceTokenSalt())

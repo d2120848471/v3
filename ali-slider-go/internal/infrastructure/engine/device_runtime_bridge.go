@@ -85,7 +85,7 @@ type slidingCompletion struct {
 	HandleWidth int           `json:"handleWidth"`
 }
 
-// OpenDevice 启动本轮 SDK/FeiLin 会话，完成 Log1/Log2/Log3 并保留 VM。
+// OpenDevice 启动本轮 SDK/FeiLin 会话，等待设备初始化回调并保留 VM。
 // 生产 resolver 使用内嵌 V8；Node oracle 使用 challenge-worker 子进程。
 // 公开 SDK 源码复用五分钟缓存；DeviceToken 不缓存。
 func (resolver *KeyResolver) OpenDevice(ctx context.Context, transport http.RoundTripper, profile device.Profile, options DeviceRuntimeOptions) (*DeviceRuntimeSession, error) {

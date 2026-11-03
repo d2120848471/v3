@@ -308,7 +308,8 @@ jobs:
           $env:ALI_SLIDER_V8_TEST_LIBRARY = $library
           go test `
             -count=1 `
-            -run "TestNativeLibraryIntegration|TestV8BundlesParseInNativeEngine|TestKeyResolverChecksNativeRuntime" `
+            -v `
+            -run "TestNativeLibraryIntegration|TestV8BundlesParseInNativeEngine|TestKeyResolverChecksNativeRuntime|TestV8OpenDeviceWaitsForSDKCallback" `
             ./internal/platform/v8runtime ./internal/infrastructure/engine
           Remove-Item Env:ALI_SLIDER_V8_TEST_LIBRARY
 

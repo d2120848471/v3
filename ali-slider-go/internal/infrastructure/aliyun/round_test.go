@@ -143,6 +143,17 @@ func TestRoundRejectsEveryInvalidGetterPlanBeforeComplete(t *testing.T) {
 	}
 }
 
+func TestRoundAcceptsDeviceGetterWithoutAdditionalTelemetry(t *testing.T) {
+	result := device.Result{VerifyToken: "verify-token", GetterArgumentCount: 1, InteractionEventCount: 1, RequestActions: []string{"Log1", "Log2"}}
+	round := buildRound(&contractDeviceSession{completeResult: &result}, nil)
+	token, err := round.CompleteDevice(context.Background(), solve.CompletionPlan{
+		GetterArgument: "current-certify", Interactions: []device.InteractionEvent{{Type: "mousemove"}},
+	})
+	if err != nil || token != result.VerifyToken {
+		t.Fatalf("CompleteDevice() without additional telemetry: %v", err)
+	}
+}
+
 func TestRoundRejectsInvalidDeviceCompletionContracts(t *testing.T) {
 	for _, test := range []struct {
 		name   string

@@ -9,7 +9,7 @@
 - [HTTP API](ali-slider-go/docs/reference/http-api.md)：字段、结果、错误与旧 GET 兼容。
 - [开发与架构](ali-slider-go/docs/README.md)：文档导航、质量门禁和职责边界。
 
-所有 Go 和构建命令从 `ali-slider-go/` 执行。构建基线是 Go `1.26.6`、Rust `1.88.0`；只编译 Go 可执行文件还不足以运行服务。HTTP 默认监听 `127.0.0.1:8000`，当前没有应用内鉴权。
+所有 Go 和构建命令从 `ali-slider-go/` 执行。构建基线是 Go `1.26.10`、Rust `1.88.0`；只编译 Go 可执行文件还不足以运行服务。HTTP 默认监听 `127.0.0.1:8000`，当前没有应用内鉴权。
 
 ```text
 ali-slider-go/       保持原 module 路径的 Go 项目

@@ -1,6 +1,6 @@
 # 启动服务
 
-运行需要 Go 主程序和同平台的 Rust/V8 wrapper。源码构建基线为 Go `1.26.6`、Rust `1.88.0`，见 [go.mod](../../go.mod)、[Cargo.toml](../../native/v8runtime/Cargo.toml) 与 [Dockerfile](../../build/docker/Dockerfile)。下面的构建和启动命令以 `ali-slider-go/` 为工作目录；依赖获取可能联网，启动本身不请求验证码上游。
+运行需要 Go 主程序和同平台的 Rust/V8 wrapper。源码构建基线为 Go `1.26.10`、Rust `1.88.0`，见 [go.mod](../../go.mod)、[Cargo.toml](../../native/v8runtime/Cargo.toml) 与 [Dockerfile](../../build/docker/Dockerfile)。下面的构建和启动命令以 `ali-slider-go/` 为工作目录；依赖获取可能联网，启动本身不请求验证码上游。
 
 ## 源码运行
 

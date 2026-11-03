@@ -227,7 +227,7 @@ func executeOnlineV8DeviceRound(
 	if err != nil {
 		return onlineV8DeviceRoundResult{}, fmt.Errorf("Complete() error: %w", err)
 	}
-	if completed.VerifyToken == "" || completed.FingerprintFieldCount != 142 || completed.RequestCount != 4 {
+	if completed.VerifyToken == "" || completed.GetterArgumentCount != 1 || completed.InteractionEventCount != len(interactions) || (completed.RequestCount != 2 && completed.RequestCount != 4) {
 		return onlineV8DeviceRoundResult{}, fmt.Errorf(
 			"unexpected V8 completion: fields=%d requests=%d",
 			completed.FingerprintFieldCount, completed.RequestCount,

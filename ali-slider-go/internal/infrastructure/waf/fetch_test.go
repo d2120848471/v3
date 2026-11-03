@@ -83,6 +83,45 @@ func TestFetchPagePinsDestinationAndPreservesBrowserAndProxyContext(t *testing.T
 	}
 }
 
+func TestFetchPageDoesNotInheritCustomTLSDialers(t *testing.T) {
+	for _, test := range []struct {
+		name           string
+		legacy, modern bool
+	}{
+		{"legacy", true, false},
+		{"context", false, true},
+		{"both", true, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			page := string(fixturePage(fixtureRequestInfo))
+			base, observed := fixturePageTransport(t, "direct", http.StatusOK, page, false)
+			unexpectedDial := func(string, string) (net.Conn, error) {
+				return nil, errors.New("custom TLS dial bypassed the pinned page transport")
+			}
+			if test.legacy {
+				//lint:ignore SA1019 回归覆盖仍可绕过 DialContext 的旧版 TLS hook。
+				base.DialTLS = unexpectedDial
+			}
+			if test.modern {
+				base.DialTLSContext = func(_ context.Context, network, address string) (net.Conn, error) {
+					return unexpectedDial(network, address)
+				}
+			}
+			body, err := fetchPage(context.Background(), base, fixtureProfile(), "https://page.example.com/path", fixtureLookup)
+			if err != nil || string(body) != page {
+				t.Fatalf("custom TLS dial replaced the pinned page path: matched=%t error=%v", string(body) == page, err)
+			}
+			observed.wait(t)
+			if observed.dialCount != 1 || observed.dialAddress != "8.8.8.8:443" || observed.host != "page.example.com" {
+				t.Fatalf("page route changed: calls=%d dial=%s host=%s", observed.dialCount, observed.dialAddress, observed.host)
+			}
+			if fmt.Sprint(observed.serverNames) != "[page.example.com]" {
+				t.Fatalf("page TLS name changed: %v", observed.serverNames)
+			}
+		})
+	}
+}
+
 func TestFetchPageRejectsEveryNonPublicDNSAnswerBeforeDial(t *testing.T) {
 	for _, address := range []string{
 		"0.1.2.3", "10.0.0.1", "100.64.0.1", "127.0.0.1", "169.254.169.254", "172.16.0.1", "192.168.1.1",

@@ -145,7 +145,8 @@ func (round *round) CompleteDevice(ctx context.Context, plan solve.CompletionPla
 	if err != nil {
 		return "", runtimeError(err, true)
 	}
-	if result.VerifyToken == "" || result.GetterArgumentCount != 1 || result.InteractionEventCount != len(plan.Interactions) || strings.Join(result.RequestActions, ",") != "Log1,Log2,Log3,Log2" {
+	actions := strings.Join(result.RequestActions, ",")
+	if result.VerifyToken == "" || result.GetterArgumentCount != 1 || result.InteractionEventCount != len(plan.Interactions) || (actions != "Log1,Log2" && actions != "Log1,Log2,Log3,Log2") {
 		return "", dependencyError(solve.FailureProtocol, "设备完成态合同不一致", nil)
 	}
 	return result.VerifyToken, nil

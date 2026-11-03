@@ -136,7 +136,7 @@ Unix 构建强制 Artifact 目录/文件为 `0700/0600`。Windows 的 Go `FileMo
 
 1. 依赖 Linux quality、Darwin race 与 Linux 双架构 V8 门禁成功；
 2. 在 `windows-2025` 原生运行 `go vet` 和全量 `go test`；
-3. 使用 Go module 固定的 Go `1.26.6`、`CGO_ENABLED=0` 和 `GOARCH=amd64` 构建，并安装 Rust `1.88.0`；
+3. 使用 Go module 固定的 Go `1.26.10`、`CGO_ENABLED=0` 和 `GOARCH=amd64` 构建，并安装 Rust `1.88.0`；
 4. 运行 Rust wrapper 单测，以静态 MSVC CRT 构建 DLL，再用真实 DLL 运行 Go→V8 测试；
 5. 把 `ali_slider_v8_runtime.dll` 和 `THIRD-PARTY-NOTICES.txt` 纳入包，生成构建信息、UTF-8 BOM 中文说明、包内 SHA-256 和明确文件白名单；
 6. 解压到含中文及空格的临时路径；

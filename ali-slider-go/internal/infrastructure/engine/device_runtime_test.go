@@ -238,6 +238,32 @@ func TestDeviceRuntimeStageValidationAndAccessors(t *testing.T) {
 	}
 }
 
+func TestDeviceRuntimeAcceptsCallbackTokensWithoutGetterTelemetry(t *testing.T) {
+	config := validRuntimeProtocolConfig()
+	initial := validInitialDeviceStage(t, "53")
+	initial.DeviceToken = runtimeTokenWithFields(t, config, 155, "53", 2_000_000_000_000, 2_000_000_000_055)
+	initial.Requests = initial.Requests[:2]
+	initial.RequestCount = len(initial.Requests)
+	session := &DeviceRuntimeSession{options: validDeviceRuntimeOptions()}
+	if err := session.acceptInitialStage(initial); err != nil {
+		t.Fatalf("accept SDK callback: %v", err)
+	}
+	if session.initial.FingerprintFieldCount != 155 || session.initToken != initial.DeviceToken {
+		t.Fatal("SDK callback fingerprint was not preserved")
+	}
+	completed := validVerifyDeviceStage(t, "53", 2)
+	completed.VerifyDeviceToken = runtimeTokenWithFields(t, config, 155, "53", 2_000_000_000_000, 2_000_000_000_850)
+	completed.Requests = completed.Requests[:2]
+	completed.RequestCount = len(completed.Requests)
+	result, err := session.acceptVerifyStage(completed, 2)
+	if err != nil {
+		t.Fatalf("accept getter without additional telemetry: %v", err)
+	}
+	if result.FingerprintFieldCount != 155 || result.RequestCount != 2 || result.VerifyToken != completed.VerifyDeviceToken {
+		t.Fatal("completed callback session was not preserved")
+	}
+}
+
 func TestDeviceRuntimeRejectsInvalidStages(t *testing.T) {
 	initialTests := []struct {
 		name   string
@@ -245,8 +271,18 @@ func TestDeviceRuntimeRejectsInvalidStages(t *testing.T) {
 	}{
 		{"config", func(stage *deviceBridgeStage) { stage.DeviceConfig.Key = "short" }},
 		{"token", func(stage *deviceBridgeStage) { stage.DeviceToken = "invalid" }},
-		{"field count", func(stage *deviceBridgeStage) {
-			stage.DeviceToken = runtimeTokenWithFields(t, validRuntimeProtocolConfig(), 110, "50", 1, 2)
+		{"truncated fingerprint", func(stage *deviceBridgeStage) {
+			stage.DeviceToken = runtimeTokenWithFields(t, validRuntimeProtocolConfig(), 77, "50", 1, 2)
+		}},
+		{"oversized fingerprint", func(stage *deviceBridgeStage) {
+			stage.DeviceToken = runtimeTokenWithFields(t, validRuntimeProtocolConfig(), 513, "50", 1, 2)
+		}},
+		{"missing Log2", func(stage *deviceBridgeStage) {
+			stage.Requests = stage.Requests[:1]
+			stage.RequestCount = 1
+		}},
+		{"request count", func(stage *deviceBridgeStage) {
+			stage.RequestCount = 2
 		}},
 		{"verify profile", func(stage *deviceBridgeStage) { stage.VerifyArgProfile.AccessSec = "" }},
 		{"actions", func(stage *deviceBridgeStage) { stage.Requests[2].Action = "Log2" }},
@@ -269,6 +305,10 @@ func TestDeviceRuntimeRejectsInvalidStages(t *testing.T) {
 		{"config", func(stage *deviceBridgeStage) { stage.DeviceConfig.IP = "other" }},
 		{"count", func(stage *deviceBridgeStage) { stage.GetterArgumentCount = nil }},
 		{"actions", func(stage *deviceBridgeStage) { stage.RequestCount = 3 }},
+		{"lost initialization history", func(stage *deviceBridgeStage) {
+			stage.Requests = stage.Requests[:2]
+			stage.RequestCount = 2
+		}},
 		{"token", func(stage *deviceBridgeStage) { stage.VerifyDeviceToken = "invalid" }},
 	}
 	for _, test := range verifyTests {
@@ -301,6 +341,33 @@ func TestDeviceRuntimeAcceptsBoundTracelessStage(t *testing.T) {
 		if strings.Contains(formatted, certifyID) || strings.Contains(formatted, result.SecurityToken) {
 			t.Fatalf("traceless result formatting leaked secrets: %s", formatted)
 		}
+	}
+}
+
+func TestImageLessCompletionPreservesTwoLogInitialization(t *testing.T) {
+	const sceneID, certifyID = "fixture-scene", "fixture-certify"
+	initial := validInitialDeviceStage(t, "53")
+	initial.Requests = initial.Requests[:2]
+	initial.RequestCount = 2
+	session := &DeviceRuntimeSession{options: validDeviceRuntimeOptions()}
+	if err := session.acceptInitialStage(initial); err != nil {
+		t.Fatal(err)
+	}
+	traceless := validTracelessDeviceStage(t, sceneID, certifyID)
+	traceless.Requests = append(traceless.Requests[:2], traceless.Requests[3:]...)
+	traceless.RequestCount = len(traceless.Requests)
+	result, err := session.acceptTracelessStage(traceless, device.TracelessInput{
+		SceneID: sceneID, CertifyID: certifyID, StaticPath: "3.29.0/pe.091.fixture.js", CaptchaType: "TRACELESS",
+	})
+	if err != nil || !result.Succeeded() {
+		t.Fatalf("traceless completion after two initialization logs: %v", err)
+	}
+	sliding := validSlidingDeviceStage(t, sceneID, certifyID)
+	sliding.Requests = append(sliding.Requests[:2], sliding.Requests[3:]...)
+	sliding.RequestCount = len(sliding.Requests)
+	slidingResult, err := session.acceptSlidingStage(sliding, validSlidingInput(sceneID, certifyID))
+	if err != nil || !slidingResult.Succeeded() {
+		t.Fatalf("sliding completion after two initialization logs: %v", err)
 	}
 }
 

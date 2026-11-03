@@ -4,7 +4,7 @@
 
 ## 工具链与日常检查
 
-Go 基线 `1.26.6`，Rust wrapper 基线 `1.88.0`，V8 `149.4.0`、ICU data `0.77.0`。版本来源为 [go.mod](../../go.mod)、[Cargo.toml](../../native/v8runtime/Cargo.toml)、[Dockerfile](../../build/docker/Dockerfile) 和 [CI](../../../.github/workflows/ali-slider-go-ci.yml)。
+Go 基线 `1.26.10`，Rust wrapper 基线 `1.88.0`，V8 `149.4.0`、ICU data `0.77.0`。版本来源为 [go.mod](../../go.mod)、[Cargo.toml](../../native/v8runtime/Cargo.toml)、[Dockerfile](../../build/docker/Dockerfile) 和 [CI](../../../.github/workflows/ali-slider-go-ci.yml)。
 
 依赖未缓存时先下载并验证锁定版本：
 

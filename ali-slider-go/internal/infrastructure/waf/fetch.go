@@ -167,6 +167,7 @@ func pinnedPageTransport(base *http.Transport, request *http.Request) (*http.Tra
 	}
 	transport.TLSClientConfig.ServerName = request.URL.Hostname()
 	// 单页传输不继承可绕开 DialContext 的自定义 TLS dial，也不建立跨请求连接复用。
+	//lint:ignore SA1019 旧版 DialTLS 仍会绕过 DialContext 和 TLS 配置，必须清空以保留固定 IP 路径。
 	transport.DialTLS, transport.DialTLSContext = nil, nil
 	transport.DisableKeepAlives = true
 	if base.Proxy == nil {

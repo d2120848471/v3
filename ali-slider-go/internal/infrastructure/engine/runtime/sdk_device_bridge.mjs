@@ -3994,7 +3994,9 @@ async function main() {
         tokenSource = "deviceCallback";
       }
       const candidateGetterOwner = selectFeiLinGetterOwner(context);
-      if (!deviceToken && candidateGetterOwner) {
+      // getter 可在设备采集完成前返回部分指纹；生产会话必须使用 SDK 的
+      // 初始化回调结果，不能主动取 token 提前结束 Log2 和异步采集。
+      if (options.mode !== "challenge-worker" && !deviceToken && candidateGetterOwner) {
         try {
           const generated = refreshFeiLinToken(candidateGetterOwner);
           if (typeof generated === "string" && generated) {

@@ -489,9 +489,6 @@ func TestNodeSDKBridgeSlidingInteractionContract(t *testing.T) {
       actions: requests.map((request) => new URLSearchParams(request.body).get("Action")),
       verifyFetchCount,
       wallElapsedMs: performance.now() - startedAt,
-      zeroWallSourceContract: !/(?:wait|nextHostTurn|setTimeout)\s*\(/.test(
-        bridge.replaySlidingTrack.toString(),
-      ),
       logicalDateDeltaMs: logicalDateSamples.at(-1) - logicalDateSamples[0],
       logicalPerformanceDeltaMs: (
         logicalPerformanceSamples.at(-1) - logicalPerformanceSamples[0]
@@ -521,7 +518,6 @@ func TestNodeSDKBridgeSlidingInteractionContract(t *testing.T) {
 		Actions                   []string `json:"actions"`
 		VerifyFetchCount          int      `json:"verifyFetchCount"`
 		WallElapsedMS             float64  `json:"wallElapsedMs"`
-		ZeroWallSourceContract    bool     `json:"zeroWallSourceContract"`
 		LogicalDateDeltaMS        float64  `json:"logicalDateDeltaMs"`
 		LogicalPerformanceDeltaMS float64  `json:"logicalPerformanceDeltaMs"`
 		EventTimeDeltaMS          float64  `json:"eventTimeDeltaMs"`
@@ -538,7 +534,9 @@ func TestNodeSDKBridgeSlidingInteractionContract(t *testing.T) {
 	if strings.Join(result.Actions, ",") != "InitCaptchaV3,VerifyCaptchaV3" || result.VerifyFetchCount != 1 {
 		t.Fatalf("request actions=%v", result.Actions)
 	}
-	if !result.ZeroWallSourceContract || result.WallElapsedMS >= 250 {
+	// 同一函数的 WAF 分支必须真实等待；通过本轮 V3 回放耗时与逻辑时钟
+	// 验证零等待行为，不能因其他分支源码包含 wait 就判当前路径失败。
+	if result.WallElapsedMS >= 250 {
 		t.Fatalf("sliding replay used logical duration as wall time: %.0fms", result.WallElapsedMS)
 	}
 	if result.LogicalDateDeltaMS < 1_800 || result.LogicalDateDeltaMS >= 1_900 || result.LogicalPerformanceDeltaMS < 1_800 || result.LogicalPerformanceDeltaMS >= 1_900 || result.EventTimeDeltaMS != 1_800 {
